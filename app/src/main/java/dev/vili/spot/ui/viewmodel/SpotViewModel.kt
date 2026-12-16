@@ -3,6 +3,7 @@ package dev.vili.spot.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.vili.spot.data.model.SpotPrice
+import dev.vili.spot.data.repository.SettingsRepository
 import dev.vili.spot.data.repository.SpotPriceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +19,8 @@ enum class ThemeMode {
 
 data class SettingsState(
     val showTaxIncluded: Boolean = true,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val showElectricityEmojis: Boolean = true
 )
 
 data class SpotUiState(
@@ -31,10 +33,20 @@ data class SpotUiState(
 )
 
 class SpotViewModel(
-    private val repository: SpotPriceRepository
+    private val repository: SpotPriceRepository,
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SpotUiState(isLoading = true))
+    private val _uiState = MutableStateFlow(
+        SpotUiState(
+            isLoading = true,
+            settings = SettingsState(
+                showTaxIncluded = settingsRepository.getShowTaxIncluded(),
+                themeMode = settingsRepository.getThemeMode(),
+                showElectricityEmojis = settingsRepository.getShowElectricityEmojis()
+            )
+        )
+    )
     val uiState: StateFlow<SpotUiState> = _uiState.asStateFlow()
 
     init {
@@ -76,14 +88,23 @@ class SpotViewModel(
     }
 
     fun setShowTaxIncluded(enabled: Boolean) {
+        settingsRepository.setShowTaxIncluded(enabled)
         _uiState.update {
             it.copy(settings = it.settings.copy(showTaxIncluded = enabled))
         }
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        settingsRepository.setThemeMode(mode)
         _uiState.update {
             it.copy(settings = it.settings.copy(themeMode = mode))
+        }
+    }
+
+    fun setShowElectricityEmojis(enabled: Boolean) {
+        settingsRepository.setShowElectricityEmojis(enabled)
+        _uiState.update {
+            it.copy(settings = it.settings.copy(showElectricityEmojis = enabled))
         }
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -25,17 +26,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.vili.spot.data.api.SpotApiClient
+import dev.vili.spot.data.repository.SettingsRepository
 import dev.vili.spot.data.repository.SpotPriceRepository
 import dev.vili.spot.ui.screens.AboutScreen
 import dev.vili.spot.ui.screens.CurrentlyScreen
 import dev.vili.spot.ui.screens.HourlyScreen
+import dev.vili.spot.ui.screens.SettingsScreen
 import dev.vili.spot.ui.theme.PorssisahkoTheme
 import dev.vili.spot.ui.viewmodel.SpotViewModel
 import dev.vili.spot.ui.viewmodel.SpotViewModelFactory
+import dev.vili.spot.ui.viewmodel.ThemeMode
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -49,7 +55,7 @@ class MainActivity : ComponentActivity() {
 }
 
 // version string
-const val VERSION = "1.0.4"
+const val VERSION = "2.0"
 
 private data class BottomNavItem(
     val title: String,
@@ -59,14 +65,19 @@ private data class BottomNavItem(
 private enum class SpotTab {
     CURRENTLY,
     WHOLE_DAY,
-    ABOUT
+    ABOUT,
+    SETTINGS
 }
 
 @Composable
 fun MainScreen() {
+    val context = LocalContext.current
     val repository = remember { SpotPriceRepository(SpotApiClient.api) }
     val spotViewModel: SpotViewModel = viewModel(
-        factory = SpotViewModelFactory(repository)
+        factory = SpotViewModelFactory(
+            repository = repository,
+            settingsRepository = remember { SettingsRepository(context.applicationContext) }
+        )
     )
 
     val uiState by spotViewModel.uiState.collectAsStateWithLifecycle()
@@ -76,7 +87,8 @@ fun MainScreen() {
         listOf(
             BottomNavItem("Currently", Icons.Filled.Home),
             BottomNavItem("Today", Icons.Filled.DateRange),
-            BottomNavItem("About", Icons.Filled.Info)
+            BottomNavItem("About", Icons.Filled.Info),
+            BottomNavItem("Settings", Icons.Filled.Settings)
         )
     }
 
@@ -89,7 +101,13 @@ fun MainScreen() {
         spotViewModel.clearError()
     }
 
-    PorssisahkoTheme(darkTheme = isSystemInDarkTheme()) {
+    val darkTheme = when (uiState.settings.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+
+    PorssisahkoTheme(darkTheme = darkTheme) {
         Scaffold(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
@@ -132,6 +150,14 @@ fun MainScreen() {
 
                     SpotTab.ABOUT -> {
                         AboutScreen(
+                            viewModel = spotViewModel,
+                            contentPadding = innerPadding,
+                            modifier = Modifier
+                        )
+                    }
+
+                    SpotTab.SETTINGS -> {
+                        SettingsScreen(
                             viewModel = spotViewModel,
                             contentPadding = innerPadding,
                             modifier = Modifier
