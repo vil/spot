@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,9 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.vili.spot.R
 import dev.vili.spot.data.model.SpotPrice
 import dev.vili.spot.ui.viewmodel.SpotViewModel
 import java.time.OffsetDateTime
@@ -220,8 +224,8 @@ private fun PriceRowCard(
     val trendText = when {
         difference == null -> "First interval"
         abs(difference) < 0.000001 -> "– Steady"
-        difference < 0.0 -> "↓ ${formatPriceInCents(abs(difference))} snt cheaper"
-        else -> "↑ ${formatPriceInCents(difference)} snt higher"
+        difference < 0.0 -> "${formatPriceInCents(abs(difference))} snt cheaper"
+        else -> "${formatPriceInCents(difference)} snt higher"
     }
     val backgroundColor = if (highlighted) {
         MaterialTheme.colorScheme.primaryContainer
@@ -247,17 +251,30 @@ private fun PriceRowCard(
                     shape = CircleShape,
                     color = trendColor.copy(alpha = 0.12f)
                 ) {
-                    Text(
-                        text = when {
-                            difference == null -> "•"
-                            abs(difference) < 0.000001 -> "–"
-                            difference < 0.0 -> "↓"
-                            else -> "↑"
-                        },
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = trendColor
-                    )
+                    if (difference != null && abs(difference) >= 0.000001) {
+                        val isDropping = difference < 0.0
+                        Icon(
+                            painter = painterResource(
+                                id = if (isDropping) {
+                                    R.drawable.ic_price_arrow_down
+                                } else {
+                                    R.drawable.ic_price_arrow_up
+                                }
+                            ),
+                            contentDescription = if (isDropping) "Price went down" else "Price went up",
+                            modifier = Modifier
+                                .padding(7.dp)
+                                .size(22.dp),
+                            tint = trendColor
+                        )
+                    } else {
+                        Text(
+                            text = if (difference == null) "•" else "–",
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = trendColor
+                        )
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {

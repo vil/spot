@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
 }
 
 // version string
-const val VERSION = "2.0"
+const val VERSION = "2.0.1"
 
 private data class BottomNavItem(
     val title: String,

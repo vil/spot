@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -34,9 +35,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.vili.spot.data.model.SpotPrice
 import dev.vili.spot.ui.viewmodel.SpotViewModel
-import java.time.OffsetDateTime
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun CurrentlyScreen(
@@ -50,6 +53,7 @@ fun CurrentlyScreen(
     val showTaxIncluded = uiState.settings.showTaxIncluded
     val errorMessage = uiState.errorMessage
     val todayPrices = uiState.dayPrices
+    val currentQuarterTime = rememberCurrentQuarterTime()
 
     Box(modifier = modifier.fillMaxSize()) {
         if (uiState.settings.showElectricityEmojis) {
@@ -100,7 +104,7 @@ fun CurrentlyScreen(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
                     ) {
                         Text(
-                            text = "PRICE FOR ${formatPriceTime(current.dateTime)}",
+                            text = "PRICE FOR $currentQuarterTime",
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface
@@ -258,10 +262,25 @@ private fun priceContextMessage(
 private fun SpotPrice.displayedPrice(showTaxIncluded: Boolean): Double =
     if (showTaxIncluded) priceWithTax else priceNoTax
 
-private fun formatPriceTime(dateTime: String): String = runCatching {
-    OffsetDateTime.parse(dateTime)
-        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()))
-}.getOrElse { dateTime }
+@Composable
+private fun rememberCurrentQuarterTime(): String {
+    val quarterStart by produceState(initialValue = currentQuarterStart(LocalDateTime.now())) {
+        while (true) {
+            val now = LocalDateTime.now()
+            val secondsUntilNextQuarter = (15 - now.minute % 15) * 60 - now.second
+            val millisecondsUntilNextQuarter = secondsUntilNextQuarter * 1_000L - now.nano / 1_000_000
+            delay(millisecondsUntilNextQuarter.coerceAtLeast(1L).milliseconds)
+            value = currentQuarterStart(LocalDateTime.now())
+        }
+    }
+
+    return quarterStart.format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()))
+}
+
+private fun currentQuarterStart(time: LocalDateTime): LocalDateTime =
+    time.withMinute(time.minute / 15 * 15)
+        .withSecond(0)
+        .withNano(0)
 
 private fun formatPriceInCents(valueInEuros: Double): String =
     String.format(Locale.getDefault(), "%.3f", valueInEuros * 100.0)
